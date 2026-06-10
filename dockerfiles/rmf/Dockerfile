@@ -1,7 +1,7 @@
 ARG ROS_DISTRO="jazzy"
 # must be an image built from rmf-deployment/builder
-ARG BUILDER
-FROM $BUILDER as build
+ARG BUILDER=ghcr.io/open-rmf/rmf_deployment_template/rmf-deployment/builder
+FROM $BUILDER AS build
 
 RUN mkdir -p /ws/src
 WORKDIR /ws

@@ -76,6 +76,28 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
+{{- if eq .Values.ingressClassName "traefik" }}
+#IngressRoute for native Traefik middleware support
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: rmf-sim
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.hostName }}`) && PathPrefix(`/trajectory`)
+      middlewares:
+        - name: rmf-strip-trajectory
+      services:
+        - name: rmf-sim
+          port: 8006
+  tls:
+    secretName: rmf-sim-ingress-tls
+{{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -84,7 +106,8 @@ metadata:
     nginx.ingress.kubernetes.io/rewrite-target: /$2
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
 spec:
-  ingressClassName: nginx
+  # ingressClassName: nginx #changed
+  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
@@ -100,4 +123,5 @@ spec:
     - hosts:
         - {{ .Values.hostName | quote }}
       secretName: rmf-sim-ingress-tls
-{{- end -}}
+{{- end }}
+{{- end }}

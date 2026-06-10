@@ -136,8 +136,10 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KEYCLOAK_ADMIN_PASSWORD
-            - name: PROXY_ADDRESS_FORWARDING
-              value: 'true'
+            # - name: PROXY_ADDRESS_FORWARDING #changed
+            #   value: 'true'
+            - name: KC_PROXY
+              value: edge
             - name: KC_DB
               value: postgres
             - name: KC_DB_URL
@@ -154,6 +156,8 @@ spec:
                   key: DB_PASSWORD
             - name: KC_HOSTNAME_URL
               value: {{ .Values.baseUrl }}/auth
+            - name: KC_HTTP_COOKIE_PATH
+              value: /
             - name: KC_HTTP_RELATIVE_PATH
               value: /auth
             - name: KC_HOSTNAME_ADMIN_URL
@@ -194,6 +198,26 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
+{{- if eq .Values.ingressClassName "traefik" }}
+#IngressRoute replaces standard Ingress for native Traefik middleware support
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: keycloak
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.hostName }}`) && PathPrefix(`/auth`)
+      services:
+        - name: keycloak
+          port: 8080
+  tls:
+    secretName: rmf-web-ingress-tls
+{{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -201,7 +225,8 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
 spec:
-  ingressClassName: nginx
+  # ingressClassName: nginx #changed
+  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
@@ -217,6 +242,7 @@ spec:
     - hosts:
       - {{ .Values.hostName | quote }}
       secretName: rmf-web-ingress-tls
+{{- end }}
 ---
 apiVersion: v1
 kind: ServiceAccount

@@ -3,6 +3,7 @@
 ROS_DISTRO=jazzy
 : ${BUILDER_IMAGE:=localhost/rmf/builder:latest}
 RMF_INTERNAL_MSGS_COMMIT="main"
+RMF_WEB_REPO="https://github.com/openkubes/rmf-web"
 RMF_WEB_COMMIT="main"
 RMF_BUILDING_MAP_MSGS_COMMIT="main"
 

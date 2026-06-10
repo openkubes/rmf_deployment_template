@@ -5,12 +5,16 @@ ARG RMF_WEB_COMMIT="main"
 
 ENV CI=1
 
+ENV PNPM_HOME=/root/.local/share/pnpm
+ENV PATH="$PNPM_HOME/nodejs/bin:$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+ENV PNPM_VERSION=9.15.5
+
 # install system deps and pnpm
 RUN apt update && apt install -y \
     curl python3-pip python3-venv \
   && curl -fsSL https://get.pnpm.io/install.sh | bash -
-ENV PNPM_HOME /root/.local/share/pnpm
-ENV PATH "$PNPM_HOME:$PATH"
+
+# install node
 RUN pnpm env use --global lts
 
 # fetch sources
@@ -20,7 +24,7 @@ RUN mkdir -p /ws \
 
 # install deps
 RUN cd /ws \
-  && pnpm install --filter rmf-dashboard-framework...
+  && pnpm install --no-frozen-lockfile --filter rmf-dashboard-framework...
 
 # copy in the dashboard main files
 RUN mkdir -p /ws/packages/rmf-dashboard-framework/examples/target

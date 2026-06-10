@@ -1,0 +1,39 @@
+{{- if eq .Values.ingressClassName "traefik" }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rmf-web-ingress-tls
+spec:
+  secretName: rmf-web-ingress-tls
+  issuerRef:
+    name: {{ .Values.CERT_MANAGER_ISSUER }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ .Values.hostName }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rmf-sim-ingress-tls
+spec:
+  secretName: rmf-sim-ingress-tls
+  issuerRef:
+    name: {{ .Values.CERT_MANAGER_ISSUER }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ .Values.hostName }}
+{{- if .Values.ENABLE_RMF }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rmf-trajectory-visualizer-ingress-tls
+spec:
+  secretName: rmf-trajectory-visualizer-ingress-tls
+  issuerRef:
+    name: {{ .Values.CERT_MANAGER_ISSUER }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ .Values.hostName }}
+{{- end }}
+{{- end }}

@@ -1,10 +1,19 @@
 # These are "default" values for local deployment, edit per your available DNS.
 
-hostName: rmf.test
-baseUrl: https://rmf.test
+#hostName: rmf.test #changed
+hostName: rmf.openkubes.ai
+#baseUrl: https://rmf.test #changed
+baseUrl: https://rmf.openkubes.ai
 ENABLE_RMF_SIM: true # mutually exclusive with `ENABLE_RMF`
 ENABLE_RMF: false # mutually exclusive with `ENABLE_RMF_SIM`
-CERT_MANAGER_ISSUER: rmf-dev-issuer
+#CERT_MANAGER_ISSUER: rmf-dev-issuer #changed
+CERT_MANAGER_ISSUER: letsencrypt-prod
+ingressClassName: traefik #added
+
+# monitoring integration with existing kube-prometheus-stack and Grafana
+monitoring:
+  enabled: true
+  prometheusRelease: kube-prometheus
 
 global:
   # change these to the registry you are using
@@ -39,7 +48,9 @@ rmf_sim:
 
 rmf_web:
   POSTGRES_IMAGE: postgres:16.2
-  API_SERVER_IMAGE: rmf-deployment/api-server
+  API_SERVER_REGISTRY: ghcr.io/openkubes/rmf_deployment_template
+  # API_SERVER_IMAGE: rmf-deployment/api-server #changed
+  API_SERVER_IMAGE: rmf-deployment/api-server-metrics
   API_SERVER_DB_PASSWD: lDflqwQuIMP167Xo7Hbyo0STvlebfoEe
   DASHBOARD_IMAGE: rmf-deployment/dashboard
   ADMIN_PASSWD: admin

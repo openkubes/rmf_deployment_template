@@ -88,6 +88,7 @@ spec:
     component: app
   ports:
     - protocol: TCP
+      name: http
       port: 8000
 ---
 apiVersion: apps/v1
@@ -113,8 +114,9 @@ spec:
     spec:
       containers:
         - name: rmf-web-rmf-server
-          image: {{ .Values.global.REGISTRY_RMF | default "localhost" }}/{{ .Values.rmf_web.API_SERVER_IMAGE }}:{{ .Values.global.DEPLOYMENT_IMAGE_TAG }}
-          imagePullPolicy: IfNotPresent
+          # image: {{ .Values.global.REGISTRY_RMF | default "localhost" }}/{{ .Values.rmf_web.API_SERVER_IMAGE }}:{{ .Values.global.DEPLOYMENT_IMAGE_TAG }} #changed
+          image: {{ .Values.rmf_web.API_SERVER_REGISTRY | default .Values.global.REGISTRY_RMF | default "localhost" }}/{{ .Values.rmf_web.API_SERVER_IMAGE }}:{{ .Values.global.DEPLOYMENT_IMAGE_TAG }}
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           env:
@@ -162,6 +164,28 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
+{{- if eq .Values.ingressClassName "traefik" }}
+#IngressRoute for native Traefik middleware support
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: rmf-web-rmf-server
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.hostName }}`) && (Path(`/rmf/api/v1`) || PathPrefix(`/rmf/api/v1/`)) && !PathPrefix(`/rmf/api/v1/_internal`)
+      middlewares:
+        - name: rmf-strip-api
+      services:
+        - name: rmf-web-rmf-server
+          port: 8000
+  tls:
+    secretName: rmf-web-ingress-tls
+{{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -170,13 +194,14 @@ metadata:
     nginx.ingress.kubernetes.io/rewrite-target: /$2
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
 spec:
-  ingressClassName: nginx
+  # ingressClassName: nginx #changed
+  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
         paths:
-          - path: /rmf/api/v1(/(?!_internal)|$)(.*) # must exclude `_internal` as that is not secure
-            pathType: ImplementationSpecific #Prefix
+          - path: /rmf/api/v1(/(?!_internal)|$)(.*)
+            pathType: ImplementationSpecific
             backend:
               service:
                 name: rmf-web-rmf-server
@@ -186,6 +211,7 @@ spec:
     - hosts:
         - {{ .Values.hostName | quote }}
       secretName: rmf-web-ingress-tls
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -234,6 +260,26 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
+{{- if eq .Values.ingressClassName "traefik" }}
+#IngressRoute for native Traefik middleware support
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: rmf-web-dashboard
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.hostName }}`) && PathPrefix(`/dashboard`)
+      services:
+        - name: rmf-web-dashboard
+          port: 80
+  tls:
+    secretName: rmf-web-ingress-tls
+{{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -241,7 +287,8 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
 spec:
-  ingressClassName: nginx
+  # ingressClassName: nginx #changed
+  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
@@ -257,4 +304,5 @@ spec:
     - hosts:
         - {{ .Values.hostName | quote }}
       secretName: rmf-web-ingress-tls
+{{- end }}
 ---

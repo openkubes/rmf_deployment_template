@@ -1,0 +1,35 @@
+{{- if .Values.monitoring.enabled -}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rmf-web-rmf-server
+  labels:
+    release: {{ .Values.monitoring.prometheusRelease | default "kube-prometheus" }}
+spec:
+  selector:
+    matchLabels:
+      app: rmf-web-rmf-server
+      component: app
+  endpoints:
+    - port: http
+      interval: 15s
+      path: /metrics
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rmf-grafana-dashboards
+  labels:
+    grafana_dashboard: "1"
+data:
+  rmf-overview.json: |
+    {
+      "title": "RMF Overview",
+      "uid": "rmf-overview",
+      "schemaVersion": 38,
+      "version": 1,
+      "timezone": "utc",
+      "panels": [],
+      "tags": ["rmf"]
+    }
+{{- end -}}

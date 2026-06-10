@@ -1,0 +1,90 @@
+{{- if .Values.monitoring.enabled -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rmf-grafana-dashboards-namespace
+  namespace: {{ .Values.monitoring.grafanaNamespace | default "monitoring" }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  rmf-namespace.json: |
+    {
+      "title": "RMF Namespace Overview",
+      "uid": "rmf-namespace",
+      "schemaVersion": 38,
+      "version": 1,
+      "timezone": "utc",
+      "tags": ["rmf", "kubernetes"],
+      "panels": [
+        {
+          "title": "CPU Usage by Pod",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [{"expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{namespace=\"rmf\",container!=\"\"}[5m]))", "legendFormat": "{{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit"
+            }
+          }
+        },
+        {
+          "title": "Memory Usage by Pod",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [{"expr": "sum by(pod) (container_memory_working_set_bytes{namespace=\"rmf\",container!=\"\"})", "legendFormat": "{{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            }
+          }
+        },
+        {
+          "title": "Pod Status",
+          "type": "stat",
+          "gridPos": {"h": 6, "w": 8, "x": 0, "y": 8},
+          "targets": [{"expr": "count by(phase) (kube_pod_status_phase{namespace=\"rmf\"} == 1 and on(pod) kube_pod_created{namespace=\"rmf\"})", "legendFormat": "{{"{{"}}phase{{"}}"}}"}],
+          "options": {
+            "graphMode": "none"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            }
+          }
+        },
+        {
+          "title": "Network Receive by Pod",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 14},
+          "targets": [{"expr": "sum by(pod) (rate(container_network_receive_bytes_total{namespace=\"rmf\"}[5m]))", "legendFormat": "{{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            }
+          }
+        },
+        {
+          "title": "Network Transmit by Pod",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 14},
+          "targets": [{"expr": "sum by(pod) (rate(container_network_transmit_bytes_total{namespace=\"rmf\"}[5m]))", "legendFormat": "{{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            }
+          }
+        },
+        {
+          "title": "Restart Count by Pod",
+          "type": "bargauge",
+          "gridPos": {"h": 6, "w": 16, "x": 8, "y": 8},
+          "targets": [{"expr": "max by(pod) (kube_pod_container_status_restarts_total{namespace=\"rmf\"} and on(pod) kube_pod_status_phase{namespace=\"rmf\",phase=\"Running\"} == 1)", "legendFormat": "{{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            }
+          }
+        }
+      ]
+    }
+{{- end -}}

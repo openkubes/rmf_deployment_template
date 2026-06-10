@@ -1,0 +1,126 @@
+{{- if .Values.monitoring.enabled -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rmf-grafana-dashboards-api-server
+  namespace: {{ .Values.monitoring.grafanaNamespace | default "monitoring" }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  rmf-api-server.json: |
+    {
+      "title": "RMF API Server",
+      "uid": "rmf-api-server",
+      "schemaVersion": 38,
+      "version": 1,
+      "timezone": "utc",
+      "tags": ["rmf", "api-server"],
+      "panels": [
+        {
+          "title": "Request Rate",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0},
+          "targets": [{"expr": "sum(rate(http_requests_total{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m]))", "legendFormat": "requests/s"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "cps",
+              "min": 0
+            }
+          }
+        },
+        {
+          "title": "Request Latency (P99)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0},
+          "targets": [{"expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m])) by (le))", "legendFormat": "p99"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            }
+          }
+        },
+        {
+          "title": "Request Latency (P50 / P95 / P99)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
+          "targets": [
+            {"expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m])) by (le))", "legendFormat": "p50"},
+            {"expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m])) by (le))", "legendFormat": "p95"},
+            {"expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m])) by (le))", "legendFormat": "p99"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            }
+          }
+        },
+        {
+          "title": "Memory Usage",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
+          "targets": [{"expr": "process_resident_memory_bytes{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}", "legendFormat": "RSS {{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            }
+          }
+        },
+        {
+          "title": "CPU Usage",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
+          "targets": [{"expr": "rate(process_cpu_seconds_total{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m])", "legendFormat": "CPU {{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit"
+            }
+          }
+        },
+        {
+          "title": "Open File Descriptors",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+          "targets": [{"expr": "process_open_fds{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}", "legendFormat": "open {{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "min": 0
+            }
+          }
+        },
+        {
+          "title": "Request Data Rate",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 16},
+          "targets": [{"expr": "sum(rate(http_request_size_bytes_sum{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m]))", "legendFormat": "req/s"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            }
+          }
+        },
+        {
+          "title": "Response Data Rate",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 16},
+          "targets": [{"expr": "sum(rate(http_response_size_bytes_sum{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m]))", "legendFormat": "resp/s"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            }
+          }
+        },
+        {
+          "title": "Python GC Collections",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 16},
+          "targets": [{"expr": "sum by(pod) (rate(python_gc_collections_total{namespace=\"rmf\",pod=~\"rmf-web-rmf-server.*\"}[5m]))", "legendFormat": "GC {{"{{"}}pod{{"}}"}}"}],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "cps",
+              "min": 0
+            }
+          }
+        }
+      ]
+    }
+{{- end -}}

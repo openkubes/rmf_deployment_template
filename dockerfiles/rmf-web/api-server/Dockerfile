@@ -1,7 +1,8 @@
 ARG ROS_DISTRO="jazzy"
 # must be an image built from rmf-deployment/builder
-ARG BUILDER
-FROM $BUILDER as rmf
+# The BUILDER ARG must be an image derived from dockerfiles/builder/Dockerfile
+ARG BUILDER=ghcr.io/open-rmf/rmf_deployment_template/rmf-deployment/builder
+FROM $BUILDER AS rmf
 
 ARG RMF_INTERNAL_MSGS_COMMIT="main"
 ARG RMF_BUILDING_MAP_MSGS_COMMIT="main"
@@ -27,30 +28,39 @@ RUN cd /ws \
 # that doesn't exist so we make an empty `local`.
 RUN mkdir -p /ws/install/local
 
-FROM rmf as api_server
+FROM rmf AS api_server
 
+ARG RMF_WEB_REPO="https://github.com/openkubes/rmf-web"
 ARG RMF_WEB_COMMIT="main"
+
+ENV PNPM_HOME=/root/.local/share/pnpm
+ENV PATH="$PNPM_HOME/nodejs/bin:$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+
+# pin pnpm to v9 (project uses legacy pnpm config format incompatible with v10+)
+ENV PNPM_VERSION=9.15.5
 
 # install pnpm
 RUN curl -fsSL https://get.pnpm.io/install.sh | bash -
-ENV PNPM_HOME /root/.local/share/pnpm
-ENV PATH "$PNPM_HOME:$PATH"
 
 # setup pnpm and install node
-# this needs to be a separate step so that pnpm can be found
 RUN pnpm config set unsafe-perm \
   && pnpm env use --global 20
 
 RUN apt update && apt install -y python3-pip python3-venv
 
+# ensure pipenv uses .venv in project root (under /ws/, preserved by Docker COPY)
+ENV PIPENV_VENV_IN_PROJECT=1
+
 # fetch sources
 RUN mkdir -p /ws \
-  && curl -sL https://github.com/open-rmf/rmf-web/archive/$RMF_WEB_COMMIT.tar.gz -o rmf_web.tar.gz \
+  && curl -sL $RMF_WEB_REPO/archive/$RMF_WEB_COMMIT.tar.gz -o rmf_web.tar.gz \
   && tar zxf rmf_web.tar.gz -C /ws --strip-components=1
 
 # build api-server
 RUN cd /ws \
-  && pnpm install -w --filter api-server...
+  && pnpm install --no-frozen-lockfile -w --filter api-server... \
+  && cd packages/api-server \
+  && ../../.venv/bin/pip install "prometheus-fastapi-instrumentator~=7.0"
 
 FROM docker.io/library/ros:$ROS_DISTRO-ros-core
 
@@ -66,6 +76,9 @@ COPY --from=rmf /ws/install/share /opt/ros/$ROS_DISTRO/share
 # Copy over ws alongside the python virtual environment
 RUN mkdir /ws
 COPY --from=api_server /ws /ws
+
+# ensure pipenv uses .venv in project root (carried over via Docker COPY, needs ENV at runtime)
+ENV PIPENV_VENV_IN_PROJECT=1
 
 # cleanup
 RUN rm -rf \

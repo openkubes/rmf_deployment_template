@@ -1,0 +1,24 @@
+{{- if eq .Values.ingressClassName "traefik" -}}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rmf-strip-api
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+spec:
+  stripPrefix:
+    prefixes:
+      - /rmf/api/v1
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rmf-strip-trajectory
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+spec:
+  stripPrefix:
+    prefixes:
+      - /trajectory
+---
+{{- end }}
