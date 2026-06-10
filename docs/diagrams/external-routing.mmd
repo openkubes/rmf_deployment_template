@@ -1,0 +1,7 @@
+flowchart LR
+  HTTP[":80"] --> Redirect["redirect-https Middleware"]
+  Redirect --> HTTPS[":443"]
+  HTTPS --> Dashboard["/dashboard"]
+  HTTPS --> Auth["/auth"]
+  HTTPS --> Api["/rmf/api/v1"]
+  HTTPS --> Trajectory["/trajectory"]

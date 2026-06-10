@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant Browser
+  participant Dashboard
+  participant Keycloak
+  participant API
+
+  Browser->>Dashboard: Open /dashboard
+  Dashboard->>Keycloak: Redirect/login via /auth
+  Keycloak-->>Dashboard: JWT token
+  Dashboard->>API: API request with bearer token
+  API->>API: Validate JWT using jwt-pub-key ConfigMap
+  API-->>Dashboard: RMF data

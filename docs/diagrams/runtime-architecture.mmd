@@ -1,0 +1,24 @@
+flowchart TD
+  User[User / Browser] --> DNS[DNS: rmf.openkubes.ai]
+  DNS --> Traefik[Traefik on RKE2]
+
+  Traefik -->|/dashboard| Dashboard[RMF Web Dashboard]
+  Traefik -->|/auth| Keycloak[Keycloak]
+  Traefik -->|/rmf/api/v1| StripAPI[Middleware: rmf-strip-api]
+  StripAPI --> API[RMF Web API Server]
+  Traefik -->|/trajectory| StripTrajectory[Middleware: rmf-strip-trajectory]
+  StripTrajectory --> Trajectory[RMF Sim or Trajectory Visualizer]
+
+  API --> ApiDB[(RMF API PostgreSQL PVC)]
+  Keycloak --> KeycloakDB[(Keycloak PostgreSQL PVC)]
+  Setup[Keycloak Setup Job] --> Keycloak
+  Setup --> JwtKey[ConfigMap: jwt-pub-key]
+  API --> JwtKey
+  Trajectory --> JwtKey
+
+  API --> DDS[CycloneDDS / ROS 2]
+  Trajectory --> DDS
+  Core[RMF Core Modules] --> DDS
+
+  Prometheus[Existing kube-prometheus-stack] --> ServiceMonitor[ServiceMonitor]
+  ServiceMonitor --> API

@@ -1,0 +1,32 @@
+flowchart TD
+    subgraph "RMF Namespace"
+        APIPod["RMF API Server Pod<br/>(port 8000, /metrics)"]
+        APISvc["Service: rmf-web-rmf-server<br/>(port name: http)"]
+        APIPod --> APISvc
+    end
+
+    subgraph "Monitoring Namespace"
+        ServiceMonitor["ServiceMonitor: rmf-web-rmf-server<br/>(selector: release=kube-prometheus)"]
+        Prometheus["Prometheus<br/>(kube-prometheus-stack)"]
+        Grafana["Grafana"]
+        Sidecar["Grafana Dashboard Sidecar<br/>(watches grafana_dashboard: '1')"]
+
+        DashboardConfig1["ConfigMap: rmf-grafana-dashboards-api-server<br/>(9 panels: request rate, latency,<br/>memory, CPU, GC, etc.)"]
+        DashboardConfig2["ConfigMap: rmf-grafana-dashboards-namespace<br/>(6 panels: CPU, memory,<br/>pod status, network, restarts)"]
+
+        ServiceMonitor -->|scrapes| APISvc
+        Prometheus -->|reads| ServiceMonitor
+        Grafana -->|queries| Prometheus
+        Sidecar -->|discovers| DashboardConfig1
+        Sidecar -->|discovers| DashboardConfig2
+        Sidecar -->|imports to| Grafana
+    end
+
+    subgraph "Labels"
+        L1["grafana_dashboard: '1'<br/>(on both ConfigMaps)"]
+        L2["release: kube-prometheus<br/>(on ServiceMonitor)"]
+    end
+
+    DashboardConfig1 -.-> L1
+    DashboardConfig2 -.-> L1
+    ServiceMonitor -.-> L2

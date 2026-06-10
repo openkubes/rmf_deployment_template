@@ -1,0 +1,35 @@
+flowchart LR
+    subgraph "Base Images"
+        ROS["ros:jazzy"]
+        UBUNTU["ubuntu:24.04"]
+    end
+
+    subgraph "Build Stage"
+        BUILDER["builder"]
+        ROS --> BUILDER
+    end
+
+    subgraph "Intermediate Images"
+        RMF["rmf"]
+        APISERVER["api-server"]
+        BUILDER --> RMF
+        BUILDER --> APISERVER
+    end
+
+    subgraph "Runtime Images"
+        RMF_SITE["rmf-site"]
+        RMF_SIM["rmf-sim"]
+        DASHBOARD["dashboard"]
+        DASHBOARD_LOCAL["dashboard-local"]
+        KEYCLOAK_SETUP["keycloak-setup"]
+        APISERVER_METRICS["api-server-metrics<br/>(+prometheus-fastapi-instrumentator)"]
+
+        RMF --> RMF_SITE
+        RMF --> RMF_SIM
+        UBUNTU --> DASHBOARD
+        UBUNTU --> DASHBOARD_LOCAL
+        UBUNTU --> KEYCLOAK_SETUP
+        APISERVER --> APISERVER_METRICS
+    end
+
+    style APISERVER_METRICS fill:#e1f5fe,stroke:#0288d1
