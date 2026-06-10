@@ -8,7 +8,7 @@ Key differences from the upstream deployment:
 - **Monitoring**: Integrates with existing kube-prometheus-stack via `ServiceMonitor`
 - **Metrics**: Custom `api-server-metrics` image with Prometheus instrumentation and Grafana dashboards
 
-> See the [**RKE2 Deployment Guide**](./RKE2-DEPLOYMENT.md) for full operations, deployment, and troubleshooting documentation.
+> See the [**RKE2 Deployment Guide**](./docs/RKE2-DEPLOYMENT.md) for full operations, deployment, and troubleshooting documentation.
 
 ## Quick Start
 
@@ -16,7 +16,7 @@ Key differences from the upstream deployment:
 helm upgrade --install rmf charts/rmf-deployment --namespace rmf --create-namespace
 ```
 
-Refer to [RKE2-DEPLOYMENT.md](./RKE2-DEPLOYMENT.md) for prerequisites and validation steps.
+Refer to [RKE2-DEPLOYMENT.md](./docs/RKE2-DEPLOYMENT.md) for prerequisites and validation steps.
 
 ## Project Links
 
