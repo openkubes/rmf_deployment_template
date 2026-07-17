@@ -66,9 +66,12 @@ rmf_web:
   API_SERVER_REGISTRY: ghcr.io/openkubes/rmf_deployment_template
   # API_SERVER_IMAGE: rmf-deployment/api-server #changed
   API_SERVER_IMAGE: rmf-deployment/api-server-metrics
-  API_SERVER_DB_PASSWD: lDflqwQuIMP167Xo7Hbyo0STvlebfoEe
+  # Required: supply through a protected values file or secret-backed
+  # deployment mechanism. No usable credential is shipped in chart defaults.
+  API_SERVER_DB_PASSWD: ""
   DASHBOARD_IMAGE: rmf-deployment/dashboard
-  ADMIN_PASSWD: admin
+  # Required: RMF Web administrator password.
+  ADMIN_PASSWD: ""
 
 adapters:
   LOCALHOST_ADAPTER_CONFIG_STORAGE_PATH: /rmf/adapter_configs
@@ -80,8 +83,9 @@ adapters:
 keycloak:
   POSTGRES_IMAGE: postgres:16.2
   KEYCLOAK_IMAGE: keycloak/keycloak:24.0.5
-  KEYCLOAK_ADMIN_PASSWD: 00w2n1Nk01b3fbDrOSLDGYx0W4tlyiHl
-  KEYCLOAK_DB_PASSWD: TbCmjx3hYadXBJrk9x5XxeTmp6mwQbzY
+  # Required: Keycloak administrator and database passwords.
+  KEYCLOAK_ADMIN_PASSWD: ""
+  KEYCLOAK_DB_PASSWD: ""
   KEYCLOAK_SETUP_IMAGE: rmf-deployment/keycloak-setup
 
 map:

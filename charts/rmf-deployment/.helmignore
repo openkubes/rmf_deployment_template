@@ -1,0 +1,10 @@
+# Environment-specific overlays can contain credentials and must never be
+# included in a published chart archive. The shared values.yaml is retained.
+values-*.yaml
+
+# Development and editor files are not chart content.
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.tmp
