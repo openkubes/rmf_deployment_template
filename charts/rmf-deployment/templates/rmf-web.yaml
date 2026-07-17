@@ -132,6 +132,11 @@ spec:
               value: {{ .Values.global.RMW_IMPLEMENTATION | quote }}
             - name: RMF_API_SERVER_CONFIG
               value: /rmf-web-rmf-server-config/rmf_server_config.py
+            - name: RMF_SERVER_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rmf-web-rmf-server-secret
+                  key: DB_PASSWORD
           volumeMounts:
             - mountPath: /rmf-web-rmf-server-config
               name: rmf-web-rmf-server-configmap
@@ -164,14 +169,15 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
-{{- if eq .Values.ingressClassName "traefik" }}
+{{- if eq .Values.ingress.provider "traefik" }}
 #IngressRoute for native Traefik middleware support
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
   name: rmf-web-rmf-server
-  annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+  #annotations: #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }} #changed
 spec:
   entryPoints:
     - websecure
@@ -183,8 +189,14 @@ spec:
       services:
         - name: rmf-web-rmf-server
           port: 8000
+{{- if .Values.tls.enabled }}
+{{- if .Values.tls.useTraefikDefaultCertificate }}
+  tls: {}
+{{- else }}
   tls:
     secretName: rmf-web-ingress-tls
+{{- end }}
+{{- end }}
 {{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -192,10 +204,13 @@ metadata:
   name: rmf-web-rmf-server
   annotations:
     nginx.ingress.kubernetes.io/rewrite-target: /$2
+{{- if .Values.tls.enabled }}
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
+{{- end }}
 spec:
   # ingressClassName: nginx #changed
-  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
+  #ingressClassName: {{ .Values.ingressClassName | default "nginx" }} #changed
+  ingressClassName: {{ .Values.ingress.className | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
@@ -207,10 +222,12 @@ spec:
                 name: rmf-web-rmf-server
                 port:
                   number: 8000
+{{- if .Values.tls.enabled }}
   tls:
     - hosts:
         - {{ .Values.hostName | quote }}
       secretName: rmf-web-ingress-tls
+{{- end }}
 {{- end }}
 ---
 apiVersion: v1
@@ -260,14 +277,15 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
-{{- if eq .Values.ingressClassName "traefik" }}
+{{- if eq .Values.ingress.provider "traefik" }}
 #IngressRoute for native Traefik middleware support
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
   name: rmf-web-dashboard
-  annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+  #annotations: #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }} #changed
 spec:
   entryPoints:
     - websecure
@@ -277,18 +295,27 @@ spec:
       services:
         - name: rmf-web-dashboard
           port: 80
+{{- if .Values.tls.enabled }}
+{{- if .Values.tls.useTraefikDefaultCertificate }}
+  tls: {}
+{{- else }}
   tls:
     secretName: rmf-web-ingress-tls
+{{- end }}
+{{- end }}
 {{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: rmf-web-dashboard
+{{- if .Values.tls.enabled }}
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
+{{- end }}
 spec:
   # ingressClassName: nginx #changed
-  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
+  #ingressClassName: {{ .Values.ingressClassName | default "nginx" }} #changed
+  ingressClassName: {{ .Values.ingress.className | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
@@ -300,9 +327,11 @@ spec:
                 name: rmf-web-dashboard
                 port:
                   number: 80
+{{- if .Values.tls.enabled }}
   tls:
     - hosts:
         - {{ .Values.hostName | quote }}
       secretName: rmf-web-ingress-tls
+{{- end }}
 {{- end }}
 ---

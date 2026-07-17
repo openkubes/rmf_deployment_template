@@ -1,10 +1,11 @@
-{{- if eq .Values.ingressClassName "traefik" }}
+{{- if eq .Values.ingress.provider "traefik" }}
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: redirect-https
   annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+    #kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+    kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }}
 spec:
   redirectScheme:
     scheme: https
@@ -14,8 +15,9 @@ apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
   name: http-redirect
-  annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+  #annotations: #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }} #changed
 spec:
   entryPoints:
     - web

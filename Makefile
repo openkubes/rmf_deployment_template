@@ -2,6 +2,9 @@ RELEASE   ?= rmf
 NAMESPACE ?= rmf
 CHART      = charts/rmf-deployment
 DOMAIN    ?= rmf.openkubes.ai
+VALUES    ?=
+
+VALUES_FLAG = $(if $(VALUES),-f $(VALUES))
 
 .PHONY: all help prerequisites namespace install wait upgrade dry-run rollback \
         validate status history template lint \
@@ -39,7 +42,7 @@ help:
 	@echo "  logs POD=name       - Tail deployment logs"
 	@echo ""
 	@echo "Variables (with defaults):"
-	@echo "  RELEASE=$(RELEASE)  NAMESPACE=$(NAMESPACE)  DOMAIN=$(DOMAIN)"
+	@echo "  RELEASE=$(RELEASE)  NAMESPACE=$(NAMESPACE)  DOMAIN=$(DOMAIN)  VALUES=$(VALUES)"
 
 # ── Platform validation ───────────────────────────────────────────────
 
@@ -49,7 +52,7 @@ prerequisites:
 	kubectl get crd certificates.cert-manager.io
 	kubectl get crd servicemonitors.monitoring.coreos.com
 	kubectl get clusterissuer letsencrypt-prod
-	helm lint $(CHART)
+	helm lint $(CHART) $(VALUES_FLAG)
 
 dns:
 	nslookup $(DOMAIN)
@@ -63,14 +66,14 @@ namespace:
 # ── Install / Upgrade ─────────────────────────────────────────────────
 
 install:
-	helm upgrade --install $(RELEASE) $(CHART) \
+	helm upgrade --install $(RELEASE) $(CHART) $(VALUES_FLAG) \
 		--namespace $(NAMESPACE) --create-namespace
 
 upgrade:
-	helm upgrade $(RELEASE) $(CHART) --namespace $(NAMESPACE)
+	helm upgrade $(RELEASE) $(CHART) $(VALUES_FLAG) --namespace $(NAMESPACE)
 
 dry-run:
-	helm upgrade $(RELEASE) $(CHART) --namespace $(NAMESPACE) \
+	helm upgrade $(RELEASE) $(CHART) $(VALUES_FLAG) --namespace $(NAMESPACE) \
 		--dry-run --debug
 
 rollback:
@@ -99,13 +102,13 @@ history:
 	helm history $(RELEASE) --namespace $(NAMESPACE)
 
 template:
-	helm template $(RELEASE) $(CHART) --namespace $(NAMESPACE)
+	helm template $(RELEASE) $(CHART) $(VALUES_FLAG) --namespace $(NAMESPACE)
 
 lint:
-	helm lint $(CHART)
+	helm lint $(CHART) $(VALUES_FLAG)
 
 validate:
-	helm template $(RELEASE) $(CHART) --namespace $(NAMESPACE) \
+	helm template $(RELEASE) $(CHART) $(VALUES_FLAG) --namespace $(NAMESPACE) \
 		| kubectl apply --dry-run=server -f -
 
 # ── Resource checks ───────────────────────────────────────────────────
@@ -141,7 +144,7 @@ restart-keycloak:
 
 rerun-keycloak-setup:
 	-kubectl -n $(NAMESPACE) delete job keycloak-setup --ignore-not-found
-	helm upgrade $(RELEASE) $(CHART) --namespace $(NAMESPACE)
+	helm upgrade $(RELEASE) $(CHART) $(VALUES_FLAG) --namespace $(NAMESPACE)
 
 cert-check:
 	kubectl -n $(NAMESPACE) get certificate

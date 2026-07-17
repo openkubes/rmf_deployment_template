@@ -8,7 +8,22 @@ ENABLE_RMF_SIM: true # mutually exclusive with `ENABLE_RMF`
 ENABLE_RMF: false # mutually exclusive with `ENABLE_RMF_SIM`
 #CERT_MANAGER_ISSUER: rmf-dev-issuer #changed
 CERT_MANAGER_ISSUER: letsencrypt-prod
-ingressClassName: traefik #added
+
+#ingressClassName: traefik #added #changed
+# ingress.provider selects which manifests render (Traefik CRDs vs. a
+# generic networking.k8s.io/v1 Ingress); ingress.className is the value
+# written into the class annotation/ingressClassName field. Kept equal here
+# because this cluster's IngressClass is literally named "traefik".
+ingress:
+  provider: traefik
+  className: traefik
+
+# tls.useTraefikDefaultCertificate skips cert-manager Certificate resources
+# and lets Traefik terminate with its own default certificate; only
+# meaningful when ingress.provider is traefik.
+tls:
+  enabled: true
+  useTraefikDefaultCertificate: false
 
 # monitoring integration with existing kube-prometheus-stack and Grafana
 monitoring:

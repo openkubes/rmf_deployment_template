@@ -5,6 +5,7 @@ metadata:
   name: rmf-web-rmf-server-configmap
 data:
   rmf_server_config.py: |
+    import os
     from copy import deepcopy
 
     from api_server.default_config import config as default_config
@@ -13,8 +14,15 @@ data:
     config = deepcopy(default_config)
     config["host"] = "0.0.0.0"
     config["port"] = 8000
+    # config["db_url"] = ( #changed
+    #     "postgres://rmf-web-rmf-server:<API_SERVER_DB_PASSWD>@rmf-web-rmf-server-db/rmf-web-rmf-server" #changed
+    # ) #changed
+    # NOTE: the original line embedded {{ "{{ .Values.rmf_web.API_SERVER_DB_PASSWD }}" }} directly here;
+    # left redacted above (not the live expression) so this comment can't leak the password on render.
     config["db_url"] = (
-        "postgres://rmf-web-rmf-server:{{ .Values.rmf_web.API_SERVER_DB_PASSWD }}@rmf-web-rmf-server-db/rmf-web-rmf-server"
+        "postgres://rmf-web-rmf-server:"
+        + os.environ["RMF_SERVER_DB_PASSWORD"]
+        + "@rmf-web-rmf-server-db/rmf-web-rmf-server"
     )
     config["public_url"] = "/rmf/api/v1"
     config["log_level"] = "INFO"

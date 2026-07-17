@@ -1,0 +1,30 @@
+# ok2-rmf smoke-test overlay. Uncommitted: keeps hostname, mode, ingress,
+# TLS, and credential values out of the shared chart defaults.
+#
+# Deploy: helm install rmf rmf_deployment_template/charts/rmf-deployment \
+#   -f rmf_deployment_template/charts/rmf-deployment/values-ok2-rmf.yaml -n rmf
+
+hostName: rmf.openkubes.local
+baseUrl: https://rmf.openkubes.local
+
+ENABLE_RMF_SIM: true
+ENABLE_RMF: false
+
+ingress:
+  provider: traefik
+  className: ok-ingress
+
+tls:
+  enabled: true
+  useTraefikDefaultCertificate: true # smoke test only; no cert-manager on ok2-rmf yet
+
+monitoring:
+  enabled: false
+
+rmf_web:
+  API_SERVER_DB_PASSWD: gzNQlQ9yWDpLHNxqDm6pUKkNwNRji62G
+  ADMIN_PASSWD: 8LcADu1qvFEjNe5kFRxCN6uAYDJs4w
+
+keycloak:
+  KEYCLOAK_ADMIN_PASSWD: CdNMVHCOLlTbFzmq9bHb14wrNdJMHo
+  KEYCLOAK_DB_PASSWD: S9shmwGAzazUbMJDl88sRmFmQ1tuqtQI

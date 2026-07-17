@@ -1,4 +1,4 @@
-{{- if eq .Values.ingressClassName "traefik" }}
+{{- if and (eq .Values.ingress.provider "traefik") .Values.tls.enabled (not .Values.tls.useTraefikDefaultCertificate) }}
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

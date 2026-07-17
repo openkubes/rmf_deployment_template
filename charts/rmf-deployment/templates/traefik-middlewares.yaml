@@ -1,10 +1,11 @@
-{{- if eq .Values.ingressClassName "traefik" -}}
+{{- if eq .Values.ingress.provider "traefik" -}}
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: rmf-strip-api
   annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+    #kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+    kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }}
 spec:
   stripPrefix:
     prefixes:
@@ -15,7 +16,8 @@ kind: Middleware
 metadata:
   name: rmf-strip-trajectory
   annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+    #kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+    kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }}
 spec:
   stripPrefix:
     prefixes:

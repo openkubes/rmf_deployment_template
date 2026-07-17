@@ -76,14 +76,15 @@ spec:
           value: rmf
           effect: NoSchedule
 ---
-{{- if eq .Values.ingressClassName "traefik" }}
+{{- if eq .Values.ingress.provider "traefik" }}
 #IngressRoute for native Traefik middleware support
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
   name: rmf-sim
-  annotations:
-    kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }}
+  #annotations: #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingressClassName | quote }} #changed
+  #  kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }} #changed
 spec:
   entryPoints:
     - websecure
@@ -95,8 +96,14 @@ spec:
       services:
         - name: rmf-sim
           port: 8006
+{{- if .Values.tls.enabled }}
+{{- if .Values.tls.useTraefikDefaultCertificate }}
+  tls: {}
+{{- else }}
   tls:
     secretName: rmf-sim-ingress-tls
+{{- end }}
+{{- end }}
 {{- else }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -104,10 +111,13 @@ metadata:
   name: rmf-sim
   annotations:
     nginx.ingress.kubernetes.io/rewrite-target: /$2
+{{- if .Values.tls.enabled }}
     cert-manager.io/cluster-issuer: {{ .Values.CERT_MANAGER_ISSUER }}
+{{- end }}
 spec:
   # ingressClassName: nginx #changed
-  ingressClassName: {{ .Values.ingressClassName | default "nginx" }}
+  #ingressClassName: {{ .Values.ingressClassName | default "nginx" }} #changed
+  ingressClassName: {{ .Values.ingress.className | default "nginx" }}
   rules:
     - host: {{ .Values.hostName | quote }}
       http:
@@ -119,9 +129,11 @@ spec:
                 name: rmf-sim
                 port:
                   number: 8006
+{{- if .Values.tls.enabled }}
   tls:
     - hosts:
         - {{ .Values.hostName | quote }}
       secretName: rmf-sim-ingress-tls
+{{- end }}
 {{- end }}
 {{- end }}

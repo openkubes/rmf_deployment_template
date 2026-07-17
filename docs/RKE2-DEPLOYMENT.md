@@ -70,6 +70,11 @@ Table of Contents
     - [Dashboard Reference](#dashboard-reference)
       - [API Server Dashboard (`rmf-grafana-dashboards-api-server`)](#api-server-dashboard-rmf-grafana-dashboards-api-server)
       - [Namespace Dashboard (`rmf-grafana-dashboards-namespace`)](#namespace-dashboard-rmf-grafana-dashboards-namespace)
+  - [13. ok2-rmf (Talos) Profile Variant](#13-ok2-rmf-talos-profile-variant)
+    - [Profile Differences](#profile-differences)
+    - [`values-ok2-rmf.yaml` Overlay](#values-ok2-rmfyaml-overlay)
+    - [Access via NodePort](#access-via-nodeport)
+    - [Known Issue: `ingress-class` Annotation on `IngressRoute`](#known-issue-ingress-class-annotation-on-ingressroute)
 ---
 
 ## 1. Overview
@@ -103,7 +108,7 @@ The RKE2 deployment exists to run Open-RMF on a Kubernetes baseline with:
 | Operations | Integrates with existing Prometheus Operator instead of deploying a separate monitoring chart. |
 | Platform fit | Avoids installing duplicate nginx ingress and monitoring components into an RKE2 platform. |
 
-> **Note:** This guide documents the current repository state. The active default domain is `rmf.openkubes.ai`.
+> **Note:** This guide documents the RKE2 profile specifically (`rmf.openkubes.ai`, cert-manager/Let's Encrypt, existing kube-prometheus-stack). The same chart also runs on the `ok2-rmf` Talos cluster with a different profile — see [13. ok2-rmf (Talos) Profile Variant](#13-ok2-rmf-talos-profile-variant) for what differs and why.
 
 ---
 
@@ -150,7 +155,7 @@ The RKE2 deployment exists to run Open-RMF on a Kubernetes baseline with:
 |---|---|---|---|
 | Kubernetes | k3s reference install | Existing RKE2 cluster | Align with platform baseline. |
 | Ingress controller | nginx ingress via `charts/infrastructure` | RKE2 Traefik | Avoid duplicate ingress controllers. |
-| Ingress resources | `networking.k8s.io/v1` Ingress | Traefik `IngressRoute` when `ingressClassName=traefik` | Native Traefik middleware support. |
+| Ingress resources | `networking.k8s.io/v1` Ingress | Traefik `IngressRoute` when `ingress.provider=traefik` | Native Traefik middleware support. |
 | Prefix rewrite | nginx `rewrite-target` annotation | Traefik `StripPrefix` Middleware | nginx annotations do not apply to Traefik CRDs. |
 | TLS issuance | cert-manager ingress-shim from Ingress annotations | Explicit cert-manager `Certificate` CRDs | `IngressRoute` does not trigger ingress-shim. |
 | Domain | `rmf.test` | `rmf.openkubes.ai` | DNS name. |
@@ -184,10 +189,12 @@ Required cluster capabilities:
 Traefik is the active ingress controller for this deployment. The chart renders Traefik CRDs when:
 
 ```yaml
-ingressClassName: traefik
+ingress:
+  provider: traefik    # selects IngressRoute/Middleware rendering
+  className: traefik   # written into the ingress-class annotation, IngressRoute excepted (see below)
 ```
 
-All Traefik CRDs include:
+`Middleware` objects and the generic/nginx `Ingress` branch carry:
 
 ```yaml
 metadata:
@@ -195,7 +202,14 @@ metadata:
     kubernetes.io/ingress.class: "traefik"
 ```
 
-This is required when Traefik's Kubernetes CRD provider is configured with an ingress class filter.
+> **Corrected 2026-07-17:** an earlier version of this section additionally
+> claimed `IngressRoute` objects need this same annotation "when Traefik's
+> Kubernetes CRD provider is configured with an ingress class filter." That
+> is backwards and caused a real production incident on `ok2-rmf` — see
+> [Known Issue: `ingress-class` Annotation on `IngressRoute`](#known-issue-ingress-class-annotation-on-ingressroute).
+> `IngressRoute` does not support IngressClass filtering at all; the
+> annotation makes Traefik v3 silently drop the route. `IngressRoute`
+> objects in this chart carry no `kubernetes.io/ingress.class` annotation.
 
 ### cert-manager
 
@@ -279,7 +293,9 @@ The chart creates:
 | `hostName: rmf.openkubes.ai` | Use DNS. | All ingress and cert resources target this domain. |
 | `baseUrl: https://rmf.openkubes.ai` | Generate correct Keycloak/API/dashboard URLs. | Browser redirects and dashboard API URLs use URL. |
 | `CERT_MANAGER_ISSUER: letsencrypt-prod` | Use ClusterIssuer. | Certificate issuance depends on existing ClusterIssuer. |
-| `ingressClassName: traefik` | Select Traefik rendering branch. | Renders `IngressRoute` instead of standard `Ingress`. |
+| `ingress.provider: traefik` | Select Traefik rendering branch. | Renders `IngressRoute`/`Middleware` instead of standard `Ingress`. Replaces the old flat `ingressClassName` key (2026-07-17). |
+| `ingress.className: traefik` | Ingress-class annotation value. | Written into `Middleware` and generic-`Ingress` annotations; **not** applied to `IngressRoute` (see [Known Issue](#known-issue-ingress-class-annotation-on-ingressroute)). |
+| `tls.enabled: true` / `tls.useTraefikDefaultCertificate: false` | Control whether cert-manager `Certificate` resources render. | RKE2 profile keeps `false` (real cert-manager issuance); profiles without cert-manager set `true` to use Traefik's own default certificate instead. |
 | `monitoring.enabled: true` | Enable Prometheus Operator integration. | Creates ServiceMonitor and dashboard ConfigMap. |
 | `monitoring.prometheusRelease: kube-prometheus` | Match platform Prometheus selector. | Metrics only work if label matches Prometheus configuration. |
 | `rmf_web.API_SERVER_REGISTRY` override | Points to the forked image registry instead of upstream. | Image pulls resolve from the fork's registry. |
@@ -290,7 +306,7 @@ The chart creates:
 |---|---|---|
 | Traefik `IngressRoute` added for `/auth`. | Native RKE2 Traefik routing. | Keycloak is reachable at `https://rmf.openkubes.ai/auth`. |
 | `KC_HOSTNAME_URL`, `KC_HOSTNAME_ADMIN_URL`, and `KC_HTTP_RELATIVE_PATH` align to `/auth`. | Keycloak must generate correct external URLs. | Avoids login redirects to incorrect paths. |
-| Ingress class annotation added. | Traefik CRD provider may filter by class. | Prevents Traefik ignoring the route. |
+| ~~Ingress class annotation added.~~ Removed 2026-07-17. | The annotation does the opposite of what this row used to claim: on `IngressRoute` it makes Traefik v3 silently drop the route, not "prevent Traefik ignoring" it. | Keycloak's `IngressRoute` now carries no `kubernetes.io/ingress.class` annotation. See [Known Issue](#known-issue-ingress-class-annotation-on-ingressroute). |
 
 ### `rmf-web.yaml`
 
@@ -303,6 +319,7 @@ The chart creates:
 | Dashboard `IngressRoute` added for `/dashboard`. | Native Traefik routing. | Dashboard available through URL. |
 | `API_SERVER_IMAGE: rmf-deployment/api-server-metrics` | Custom image with Prometheus instrumentation. | `/metrics` endpoint available for scraping. |
 | `imagePullPolicy: Always` on api-server container | Forces re-pull of `:latest` tag on each pod start. | Ensures latest build is always running; slight startup delay. |
+| `RMF_SERVER_DB_PASSWORD` env var added (`secretKeyRef` → `rmf-web-rmf-server-secret`/`DB_PASSWORD`). Fixed 2026-07-17. | `rmf-web-rmf-server-configmap.yaml`'s generated Python config previously embedded `API_SERVER_DB_PASSWD` as a literal string in a ConfigMap (non-Secret data). | `config["db_url"]` now reads the password from `os.environ["RMF_SERVER_DB_PASSWORD"]` at runtime; the ConfigMap no longer contains the plaintext password. |
 
 ![image tree](./diagrams/image-tree.png)
 
@@ -446,6 +463,14 @@ Failure scenarios: Same as api-server dashboard above.
 ## 7. Deployment Guide
 
 Most commands in this section are also available as Makefile targets. Run `make help` at the repo root to list them.
+
+> **Values overlay:** since 2026-07-17 the Makefile accepts a `VALUES`
+> variable, threaded into `install`/`upgrade`/`dry-run`/`template`/`lint`/
+> `validate`/`rerun-keycloak-setup` as `-f $(VALUES)`. The RKE2 profile
+> commands below use the chart's committed defaults directly (no `VALUES`
+> needed, since those defaults *are* the RKE2 profile); other profiles pass
+> their own overlay, e.g. `make install VALUES=charts/rmf-deployment/values-ok2-rmf.yaml
+> NAMESPACE=rmf` — see [13. ok2-rmf (Talos) Profile Variant](#13-ok2-rmf-talos-profile-variant).
 
 ### Prerequisites
 
@@ -615,7 +640,8 @@ kubectl -n rmf get servicemonitor rmf-web-rmf-server -o yaml
 
 | Symptom | Cause | Investigation | Resolution |
 |---|---|---|---|
-| HTTPS shows `TRAEFIK DEFAULT CERT` | Traefik ignored `IngressRoute` or TLS secret is not ready. | `kubectl get ingressroute,certificate -n rmf` | Confirm ingress class annotation and certificate readiness. |
+| HTTPS shows `TRAEFIK DEFAULT CERT` | TLS secret is not ready, or (RKE2 profile only) `tls.useTraefikDefaultCertificate` is unintentionally `true`. | `kubectl get ingressroute,certificate -n rmf` | Confirm certificate readiness; confirm `tls.useTraefikDefaultCertificate` matches intent for this profile. |
+| All public routes 404 despite `IngressRoute`/`Certificate` existing and looking correct | `kubernetes.io/ingress.class` annotation present on an `IngressRoute` object — Traefik v3 does not support IngressClass filtering on `IngressRoute` and silently drops the route entirely. Found on `ok2-rmf`, Traefik v3.7.6 / chart 41.0.2, 2026-07-17. | `kubectl -n <ns> get ingressroute <name> -o yaml` — check `metadata.annotations`; cross-check against Traefik's router API/logs for the route being absent, not just erroring. | Remove `kubernetes.io/ingress.class` from every `IngressRoute` object (the chart no longer sets it, as of 2026-07-17). `Middleware` objects are unaffected — leave that annotation as-is there. |
 | Certificate stuck `Ready=False` | DNS, ClusterIssuer, or ACME challenge failure. | `kubectl describe certificate <name> -n rmf`; `kubectl get challenge,order -A` | Fix DNS/issuer/solver, then allow cert-manager to retry. |
 | Dashboard login redirects incorrectly | Keycloak external URL mismatch. | Inspect Keycloak env and browser redirect URL. | Confirm `baseUrl` and `KC_*` values use `https://rmf.openkubes.ai/auth`. |
 | Login loop after authentication | API receives unstripped `/rmf/api/v1` path or middleware missing. | `kubectl get middleware rmf-strip-api -n rmf`; Traefik logs. | Ensure `IngressRoute` references `rmf-strip-api`. |
@@ -879,9 +905,11 @@ The environments should define:
 
 | Certificate | DNS Name | Secret | Render Condition |
 |---|---|---|---|
-| `rmf-web-ingress-tls` | `rmf.openkubes.ai` | `rmf-web-ingress-tls` | `ingressClassName=traefik` |
-| `rmf-sim-ingress-tls` | `rmf.openkubes.ai` | `rmf-sim-ingress-tls` | `ingressClassName=traefik` |
-| `rmf-trajectory-visualizer-ingress-tls` | `rmf.openkubes.ai` | `rmf-trajectory-visualizer-ingress-tls` | `ingressClassName=traefik` and `ENABLE_RMF=true` |
+| `rmf-web-ingress-tls` | `rmf.openkubes.ai` | `rmf-web-ingress-tls` | `ingress.provider=traefik`, `tls.enabled=true`, `tls.useTraefikDefaultCertificate=false` |
+| `rmf-sim-ingress-tls` | `rmf.openkubes.ai` | `rmf-sim-ingress-tls` | same as above |
+| `rmf-trajectory-visualizer-ingress-tls` | `rmf.openkubes.ai` | `rmf-trajectory-visualizer-ingress-tls` | same as above, and `ENABLE_RMF=true` |
+
+> Since 2026-07-17, when `tls.useTraefikDefaultCertificate=true` none of these `Certificate` resources render at all — every `IngressRoute`'s `tls:` block is empty (`tls: {}`) and Traefik terminates with its own default certificate instead. Used by profiles without cert-manager (e.g. `ok2-rmf`).
 
 ### Exposed Services
 
@@ -901,7 +929,10 @@ The environments should define:
 | `ENABLE_RMF_SIM` | `true` | Enables simulation deployment and `/trajectory` route to `rmf-sim`. |
 | `ENABLE_RMF` | `false` | Enables core RMF modules and trajectory visualizer. |
 | `CERT_MANAGER_ISSUER` | `letsencrypt-prod` | cert-manager ClusterIssuer name. |
-| `ingressClassName` | `traefik` | Selects Traefik CRD rendering. |
+| `ingress.provider` | `traefik` | Selects Traefik CRD rendering. Replaces the old flat `ingressClassName` key (2026-07-17). |
+| `ingress.className` | `traefik` | Ingress-class annotation value on `Middleware`/generic `Ingress`; not applied to `IngressRoute`. |
+| `tls.enabled` | `true` | Whether TLS is configured on ingress at all. |
+| `tls.useTraefikDefaultCertificate` | `false` | `true` skips cert-manager `Certificate` resources and uses Traefik's own default certificate instead. |
 | `monitoring.enabled` | `true` | Enables ServiceMonitor and Grafana dashboard ConfigMap. |
 | `monitoring.prometheusRelease` | `kube-prometheus` | Label used for Prometheus ServiceMonitor discovery. |
 | `global.REGISTRY_RMF` | `ghcr.io/open-rmf/rmf_deployment_template` | Image registry prefix. |
@@ -937,4 +968,119 @@ The environments should define:
 | Network Receive by Pod | `sum by(pod) (rate(container_network_receive_bytes_total{namespace="rmf"}[5m]))` | B/s |
 | Network Transmit by Pod | `sum by(pod) (rate(container_network_transmit_bytes_total{namespace="rmf"}[5m]))` | B/s |
 | Restart Count by Pod | `max by(pod) (kube_pod_container_status_restarts_total{namespace="rmf"} and on(pod) kube_pod_status_phase{namespace="rmf",phase="Running"} == 1)` | count |
+
+---
+
+## 13. ok2-rmf (Talos) Profile Variant
+
+The same chart runs on `ok2-rmf`, a bare-metal Talos cluster (three nodes,
+Cilium CNI) registered under ADR-Platform-013, as the first real deployment
+target for ADR-Platform-019 (Robotics Fleet Orchestration). This is a
+simulation/integration smoke deployment, not a production baseline — ADR-019's
+production acceptance gates remain open.
+
+### Profile Differences
+
+| Area | RKE2 Profile (this guide) | `ok2-rmf` Profile |
+|---|---|---|
+| Kubernetes | RKE2 | Talos |
+| Hostname | `rmf.openkubes.ai` | `rmf.openkubes.local` |
+| DNS | Real DNS record | `/etc/hosts` on each operator machine, pointed at a node IP |
+| TLS | cert-manager + `letsencrypt-prod` `ClusterIssuer` | No cert-manager installed; `tls.useTraefikDefaultCertificate: true` — Traefik's own self-signed default certificate. Browsers show a certificate warning; this is expected. |
+| Ingress access | Standard ports via a real LoadBalancer/DNS | NodePort — see [Access via NodePort](#access-via-nodeport) below |
+| Monitoring | `monitoring.enabled: true`, existing kube-prometheus-stack | `monitoring.enabled: false` — Prometheus Operator/`ServiceMonitor` CRD not installed on `ok2-rmf` yet (tracked separately, OK-79) |
+| RMF mode | Either, per site | `ENABLE_RMF_SIM: true` / `ENABLE_RMF: false` (simulation only) |
+| Credentials | Chart defaults (documented as needing replacement before handover, see [Security Considerations](#10-security-considerations)) | Freshly generated per-installation, not the committed defaults |
+| Values | Chart defaults, no overlay | `values-ok2-rmf.yaml` — uncommitted, gitignored |
+
+### `values-ok2-rmf.yaml` Overlay
+
+```yaml
+hostName: rmf.openkubes.local
+baseUrl: https://rmf.openkubes.local
+
+ENABLE_RMF_SIM: true
+ENABLE_RMF: false
+
+ingress:
+  provider: traefik
+  className: ok-ingress
+
+tls:
+  enabled: true
+  useTraefikDefaultCertificate: true
+
+monitoring:
+  enabled: false
+
+rmf_web:
+  API_SERVER_DB_PASSWD: <generated>
+  ADMIN_PASSWD: <generated>
+
+keycloak:
+  KEYCLOAK_ADMIN_PASSWD: <generated>
+  KEYCLOAK_DB_PASSWD: <generated>
+```
+
+Deploy with the Makefile's `VALUES` override:
+
+```bash
+make install VALUES=charts/rmf-deployment/values-ok2-rmf.yaml NAMESPACE=rmf
+make wait NAMESPACE=rmf
+```
+
+### Access via NodePort
+
+`ok2-rmf` has no LoadBalancer controller (e.g. MetalLB), so Traefik's
+`Service` (`type: LoadBalancer`) never gets an `EXTERNAL-IP` — it's reachable
+only via its NodePorts (`30080` HTTP, `30443` HTTPS) on any node's internal
+IP, from a network/VPN that actually routes to that IP range.
+
+`/etc/hosts`:
+```
+<node-internal-ip>   rmf.openkubes.local
+```
+
+Browser URLs need the NodePort explicitly, e.g.
+`https://rmf.openkubes.local:30443/dashboard` — plain `:443` will not work.
+
+If a request to the NodePort hangs/times out (rather than a cert warning or
+a 404), suspect a firewall/security-group between the operator's network and
+`ok2-rmf` that allows the Kubernetes API port but not the NodePort range —
+this is an infrastructure issue, not a chart issue. `kubectl` working while a
+raw TCP test to `<node-ip>:30443` hangs is the diagnostic signature.
+
+### Known Issue: `ingress-class` Annotation on `IngressRoute`
+
+**Symptom:** every public route (`/dashboard`, `/auth`, `/rmf/api/v1`,
+`/trajectory`) returned 404, despite `IngressRoute`, `Service`, and backend
+Pods all existing and looking correct, and despite the earlier NodePort
+firewall issue above being separately ruled out.
+
+**Root cause:** every `IngressRoute` template carried
+`kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }}` in
+its annotations, inherited from the belief documented (incorrectly, until
+2026-07-17) in [4. Infrastructure Components → Traefik](#traefik) that
+Traefik's Kubernetes CRD provider needs this annotation to avoid ignoring
+routes. In fact the opposite is true for `IngressRoute`: it does not support
+IngressClass filtering at all, and Traefik v3 silently drops any
+`IngressRoute` carrying that annotation. Confirmed on `ok2-rmf`, Traefik
+v3.7.6 / chart 41.0.2. `Middleware` objects were not affected — only
+`IngressRoute`.
+
+**Fix:** removed `kubernetes.io/ingress.class` from all 6 `IngressRoute`
+blocks in the chart (`rmf-web.yaml` ×2, `rmf-sim.yaml`, `rmf-core-modules.yaml`,
+`keycloak.yaml`, `http-redirect.yaml`'s `IngressRoute`). Left untouched on
+the 3 `Middleware` objects (`redirect-https`, `rmf-strip-api`,
+`rmf-strip-trajectory`) and the generic/nginx `Ingress` branch, where the
+annotation is valid. Applied live via `kubectl annotate ... "kubernetes.io/ingress.class-"`
+as an immediate fix, then via `helm upgrade` once the chart itself was
+corrected — the manual `kubectl annotate` alone would not have survived the
+next upgrade, since Helm re-renders the annotation from the template on
+every release.
+
+**If you hit this again:** check whether an `IngressRoute` you added (or an
+upstream merge that reintroduces one) carries `kubernetes.io/ingress.class`.
+It shouldn't. See the corresponding row in
+[9. Troubleshooting](#9-troubleshooting).
 
