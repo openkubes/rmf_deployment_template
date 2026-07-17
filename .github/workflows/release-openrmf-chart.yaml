@@ -1,0 +1,73 @@
+name: Release OpenRMF Helm chart
+
+on:
+  push:
+    tags:
+      - "openrmf-deployment-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package and publish chart
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Validate tag and chart version
+        id: chart
+        shell: bash
+        run: |
+          set -euo pipefail
+          chart_dir=charts/rmf-deployment
+          chart_version="$(helm show chart "${chart_dir}" | awk '$1 == "version:" {print $2}')"
+          tag_version="${GITHUB_REF_NAME#openrmf-deployment-v}"
+
+          if [[ -z "${chart_version}" || "${chart_version}" != "${tag_version}" ]]; then
+            echo "Chart version '${chart_version}' does not match tag version '${tag_version}'" >&2
+            exit 1
+          fi
+
+          echo "version=${chart_version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Lint and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          helm lint charts/rmf-deployment \
+            --set-string rmf_web.API_SERVER_DB_PASSWD=validation-only \
+            --set-string rmf_web.ADMIN_PASSWD=validation-only \
+            --set-string keycloak.KEYCLOAK_ADMIN_PASSWD=validation-only \
+            --set-string keycloak.KEYCLOAK_DB_PASSWD=validation-only
+          helm package charts/rmf-deployment --destination dist
+
+      - name: Reject environment overlays and credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="dist/openrmf-deployment-${{ steps.chart.outputs.version }}.tgz"
+
+          if tar -tzf "${package}" | grep -Eq '/values-.*\.yaml$'; then
+            echo "Environment-specific values file found in chart package" >&2
+            tar -tzf "${package}" | grep -E '/values-.*\.yaml$' >&2
+            exit 1
+          fi
+
+      - name: Publish GitHub release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ steps.chart.outputs.version }}"
+          gh release create "${GITHUB_REF_NAME}" \
+            "dist/openrmf-deployment-${version}.tgz" \
+            --verify-tag \
+            --title "OpenRMF deployment chart ${version}" \
+            --notes "Versioned OpenRMF deployment Helm chart for Crossplane provider-helm and direct Helm installations. Environment-specific values files are excluded from the package."
