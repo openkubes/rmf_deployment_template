@@ -1,0 +1,3 @@
+# site-specific values overlays: hostname, TLS, and credential values that
+# must not be committed to the shared chart defaults
+charts/rmf-deployment/values-*.yaml
