@@ -81,12 +81,25 @@ adapters:
   FLEET_ADAPTER_CONFIG: /opt/rmf-site/share/rmf_demos/config/office/tinyRobot_config.yaml
 
 keycloak:
+  # Deploy the bundled Keycloak, database, ingress, and realm setup resources.
+  # Set false to use an externally provisioned compatible realm instead.
+  enabled: true
   POSTGRES_IMAGE: postgres:16.2
   KEYCLOAK_IMAGE: keycloak/keycloak:24.0.5
-  # Required: Keycloak administrator and database passwords.
+  # Required only when enabled=true. These values are ignored when disabled so
+  # existing secret-backed releases can switch modes without removing them.
   KEYCLOAK_ADMIN_PASSWD: ""
   KEYCLOAK_DB_PASSWD: ""
   KEYCLOAK_SETUP_IMAGE: rmf-deployment/keycloak-setup
+  # External Keycloak base URL without a trailing slash. The dashboard URL
+  # retains its existing trailing slash when this value is used.
+  externalUrl: ""
+  # External rmf-web realm issuer. This must exactly match the token's iss claim.
+  issuer: ""
+  # Required when enabled=false. Paste the realm signing public key in PEM form.
+  # There is deliberately no fallback: rotating the external realm signing key
+  # requires updating this value or RMF Web authentication will stop working.
+  jwtPublicKey: ""
 
 map:
   LOCALHOST_MAP_STORAGE_PATH: /rmf/mysite_maps

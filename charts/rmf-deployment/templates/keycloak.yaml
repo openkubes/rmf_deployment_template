@@ -1,3 +1,4 @@
+{{- if .Values.keycloak.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -304,7 +305,13 @@ metadata:
 spec:
   completions: 1
   parallelism: 1
-  activeDeadlineSeconds: 120
+  {{- /* Was 120s, which is too short for a cold start: the Job was killed with
+     DeadlineExceeded before writing the jwt-pub-key ConfigMap, leaving
+     rmf-web-rmf-server crash-looping on a missing signing key. Observed on a
+     fresh ok-robotics install — setup image pull ~38s, with a Keycloak database
+     migration and readiness wait still ahead of it. This Job is the only thing
+     that populates that key, so it has to be allowed to finish. */}}
+  activeDeadlineSeconds: 600
   ttlSecondsAfterFinished: 120
   template:
     spec:
@@ -315,3 +322,4 @@ spec:
         imagePullPolicy: IfNotPresent
         command: ["/keycloak-setup.bash", "{{ .Values.baseUrl }}"]
       restartPolicy: Never
+{{- end }}
