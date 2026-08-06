@@ -1,3 +1,4 @@
+{{- if .Values.keycloak.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -315,3 +316,4 @@ spec:
         imagePullPolicy: IfNotPresent
         command: ["/keycloak-setup.bash", "{{ .Values.baseUrl }}"]
       restartPolicy: Never
+{{- end }}

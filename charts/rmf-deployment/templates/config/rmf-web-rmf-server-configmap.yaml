@@ -1,3 +1,6 @@
+{{- if and (not .Values.keycloak.enabled) (empty .Values.keycloak.jwtPublicKey) -}}
+{{- fail "keycloak.jwtPublicKey is required when keycloak.enabled=false" -}}
+{{- end -}}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -29,11 +32,20 @@ data:
     config["builtin_admin"] = "admin"
     config["jwt_public_key"] = "/jwt-configmap/jwt-pub-key.pub"
     config["aud"] = "dashboard"
-    config["iss"] = "{{ .Values.baseUrl }}/auth/realms/rmf-web"
+    config["iss"] = "{{ .Values.keycloak.issuer | default (printf "%s/auth/realms/rmf-web" .Values.baseUrl) }}"
     config["jwt_secret"] = None
 ---
+{{- if .Values.keycloak.enabled }}
 # a dummy so that keycloak-setup does not need "create" permissions
+{{- else }}
+# With external Keycloak, Helm owns the signing key data and no setup Job writes it.
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: jwt-pub-key
+{{- if not .Values.keycloak.enabled }}
+data:
+  jwt-pub-key.pub: |-
+{{ .Values.keycloak.jwtPublicKey | indent 4 }}
+{{- end }}
